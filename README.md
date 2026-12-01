@@ -195,3 +195,12 @@ Linux (32-bit x86, requires g++-multilib and cmake):
   cmake -B build_linux
   cmake --build build_linux -j4
   -> Output: build_linux/ai_nav_amxx_i386.so
+
+
+## Support & Donations
+
+If this framework saved you time or helped your server, you can support further development (`v0.6+`):
+
+- **USDT (TRC20):** `TPwYpSVrPdgkWH3ovDr4B9sN4oRfEGmMhN`
+- **USDT (ERC20):** `0x1a3d686901e890c94f30a789ddd20285936c39ab`
+- **BTC:** `16Nfbt2jtunZYthqett5gyzMpmwLv4UNyp`
