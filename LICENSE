@@ -1,0 +1,34 @@
+AI Navigation Framework for AMX Mod X (CS 1.6)
+Copyright (c) 2026 thezolotoi (GitHub: Romanshka)
+
+Attribution Non-Commercial Module License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, and distribute the Software subject to the following conditions:
+
+1. Attribution:
+   The above copyright notice and credit to the original author ("thezolotoi")
+   must be retained in all copies, modified versions, distributions, and
+   derivative works of the Software.
+
+2. Module Monetization vs. Downstream Usage:
+   - You may NOT sell, resell, rent, sublicense, or include the Software itself
+     (the ai_nav_amxx module, in whole or in part, as source code or compiled
+     binaries, original or modified) in paid products or commercial sales
+     without explicit prior written permission from the author (thezolotoi).
+   - You MAY use the Software on game servers that accept donations, VIP, or
+     other server monetization, and you MAY create, distribute, or monetize
+     plugins, game modes, or add-ons that call or build upon the Software.
+
+3. Third-Party Dependencies:
+   Third-party SDKs and submodules (including HLSDK, Metamod, and AMX Mod X,
+   such as those in `deps/`) remain subject to their own respective licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
