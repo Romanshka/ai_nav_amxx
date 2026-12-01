@@ -183,8 +183,8 @@ Forwards:
 6. BUILD FROM SOURCE
 ------------------------------------------------------------------------
 Clone with submodules:
-  git clone --recursive https://github.com/Romanshka/AI_Framework.git
-  cd AI_Framework
+  git clone --recursive https://github.com/Romanshka/ai_nav_amxx.git
+  cd ai_nav_amxx
 
 Windows (32-bit x86, Visual Studio 2022/2026):
   cmake -B build -A Win32
