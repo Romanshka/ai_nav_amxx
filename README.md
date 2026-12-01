@@ -32,8 +32,8 @@ Compatibility:
 - Windows (ai_nav_amxx.dll) and Linux x86 (ai_nav_amxx_i386.so)
 
 Performance:
-- Time-sliced A* PathQueue (max 0.6 ms/frame budget for 90+ NPCs)
-- O(1) 3D spatial hash lookup
+- Time-sliced A* path queue spread across frames to avoid frame spikes
+- Fast spatial node lookup without scanning the whole graph
 - Tested with 15 simultaneous NPCs (10 hiders + 5 hunters): 0.00-0.78% server CPU, 100 client FPS, 0 loss.
 
 ------------------------------------------------------------------------
