@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIGraph + BSP Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0f17;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      overflow: hidden;
+      user-select: none;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      width: 350px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: rgba(13, 18, 28, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 12px;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    h1 { font-size: 14px; font-weight: 700; color: #7dd3fc; margin-bottom: 8px; }
+    .file-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .btn, .file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      text-align: center;
+    }
+    .btn:hover, .file-label:hover { background: rgba(56, 189, 248, 0.26); }
+    .btn.active {
+      background: rgba(34, 197, 94, 0.25);
+      border-color: rgba(74, 222, 128, 0.6);
+      color: #dcfce7;
+    }
+    .btn-full { width: 100%; margin-bottom: 6px; }
+    .btn-export {
+      width: 100%;
+      margin-top: 6px;
+      background: rgba(250, 204, 21, 0.16);
+      border-color: rgba(250, 204, 21, 0.45);
+      color: #fef08a;
+    }
+    .btn-export:hover { background: rgba(250, 204, 21, 0.28); }
+    input[type="file"] { display: none; }
+    #status { color: #fbbf24; margin: 6px 0 8px; min-height: 16px; line-height: 1.35; }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      background: rgba(2, 6, 23, 0.6);
+      padding: 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      color: #cbd5e1;
+    }
+    .stats span b { color: #f8fafc; }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin: 10px 0 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      padding-bottom: 3px;
+    }
+    .filter-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 0;
+      cursor: pointer;
+    }
+    .filter-left { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    label.range-row, label.select-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 6px 0;
+      color: #cbd5e1;
+    }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    select, input[type="number"] {
+      width: 100%;
+      background: #090d16;
+      color: #e6edf3;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 5px;
+      padding: 4px 6px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+    #inspector {
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 8px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .help {
+      margin-top: 8px;
+      color: #94a3b8;
+      line-height: 1.4;
+      font-size: 11px;
+    }
+    .drop-active #hud { outline: 2px dashed #38bdf8; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="hud">
+    <h1>AIGraph + BSP Studio</h1>
+
+    <div class="file-grid">
+      <label class="file-label" for="graph-file">+ Graph (.aigraph)</label>
+      <input id="graph-file" type="file" />
+
+      <label class="file-label" for="bsp-file">+ Map (.bsp)</label>
+      <input id="bsp-file" type="file" accept=".bsp" />
+    </div>
+
+    <button id="reset-cam-btn" class="btn btn-full" type="button">Reset Camera (R)</button>
+
+    <div id="status">Drag &amp; drop an .aigraph or .bsp file here, or use the buttons above.</div>
+
+    <div class="stats" id="stats">
+      <span>Nodes: <b>0</b></span>
+      <span>Edges: <b>0</b></span>
+      <span>BSP Faces: <b>0</b></span>
+      <span>BSP Entities: <b>0</b></span>
+    </div>
+
+    <div class="section-title">Layers &amp; BSP</div>
+    <label class="filter-item">
+      <span class="filter-left"><input type="checkbox" id="layer-graph" checked /><span>Navigation Graph (AIGR)</span></span>
+    </label>
+    <label class="filter-item">
+      <span class="filter-left"><input type="checkbox" id="layer-bsp" checked /><span>Map Geometry (.bsp)</span></span>
+    </label>
+    <label class="filter-item">
+      <span class="filter-left"><input type="checkbox" id="layer-entities" checked /><span>Map Entities (.bsp)</span></span>
+    </label>
+
+    <label class="select-row">
+      <span>BSP Render Mode</span>
+      <select id="bsp-mode">
+        <option value="textured">Textured + Translucent</option>
+        <option value="solid">Textured (Opaque)</option>
+        <option value="wire">Wireframe</option>
+      </select>
+    </label>
+
+    <label class="range-row">
+      <span>BSP Opacity: <b id="bsp-opacity-val">0.45</b></span>
+      <input type="range" id="bsp-opacity" min="0.05" max="1" step="0.05" value="0.45" />
+    </label>
+
+    <div class="section-title">Graph Coloring &amp; Filters</div>
+    <label class="select-row">
+      <span>Edge Color Mode</span>
+      <select id="color-mode">
+        <option value="type">By Edge Type / SPECIAL</option>
+        <option value="hits">Heatmap by Hits (log)</option>
+        <option value="length">Heatmap by Length</option>
+      </select>
+    </label>
+
+    <div id="edge-filters"></div>
+
+    <label class="filter-item" style="margin-top:6px;">
+      <span class="filter-left">
+        <span class="swatch" style="background:#ff50b4;"></span>
+        <input type="checkbox" id="filter-special" checked />
+        <span>EDGE_SPECIAL</span>
+      </span>
+    </label>
+    <label class="filter-item">
+      <span class="filter-left">
+        <span class="swatch" style="background:#ef4444;"></span>
+        <input type="checkbox" id="filter-dead" />
+        <span>EDGE_DEAD (dead edges)</span>
+      </span>
+    </label>
+
+    <label class="range-row">
+      <span>Min Edge Hits: <b id="min-hits-val">1</b></span>
+      <input type="range" id="min-hits" min="1" max="50" value="1" />
+    </label>
+
+    <label class="range-row">
+      <span>Fly Speed: <b id="fly-speed-val">550</b></span>
+      <input type="range" id="fly-speed" min="100" max="2500" step="50" value="550" />
+    </label>
+
+    <div class="section-title">Graph Editor</div>
+    <div class="tool-row">
+      <button id="mode-inspect" class="btn active" type="button">Inspect / Select</button>
+      <button id="mode-add-node" class="btn" type="button">+ Node (click)</button>
+      <button id="mode-link" class="btn" type="button">Link 2 Nodes</button>
+      <button id="toggle-dead-btn" class="btn" type="button">Toggle Dead</button>
+    </div>
+
+    <label class="select-row">
+      <span>New Edge Type</span>
+      <select id="new-edge-type">
+        <option value="0">0 - Walk</option>
+        <option value="1">1 - Crouch</option>
+        <option value="2">2 - Spline</option>
+        <option value="3">3 - Ladder</option>
+        <option value="4">4 - Teleport</option>
+        <option value="5">5 - Platform</option>
+      </select>
+    </label>
+
+    <label class="filter-item">
+      <span class="filter-left"><input type="checkbox" id="new-edge-special" /><span>EDGE_SPECIAL on link</span></span>
+    </label>
+    <label class="filter-item">
+      <span class="filter-left"><input type="checkbox" id="new-edge-twoway" checked /><span>Bidirectional edge</span></span>
+    </label>
+
+    <button id="export-aigr-btn" class="btn btn-export" type="button">Export .aigraph</button>
+
+    <div class="section-title">Inspector</div>
+    <div id="inspector">Click on a node or BSP entity.</div>
+
+    <div class="help">
+      <b>Controls:</b> Hold LMB + Mouse (or Arrow keys) to look; WASD to move; Space/Q up, C/E down; Shift to boost; R to reset camera.
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const GRAPH_MAGIC = 0x52474941;
+    const GRAPH_VERSION = 1;
+    const HEADER_SIZE = 28;
+    const NODE_SIZE = 24;
+    const EDGE_SIZE = 28;
+    const SPLINE_PT_SIZE = 16;
+
+    const EDGE_TYPES = [
+      { id: 0, name: 'Walk',     color: '#28ff28' },
+      { id: 1, name: 'Crouch',   color: '#00dcff' },
+      { id: 2, name: 'Spline',   color: '#ffdc00' },
+      { id: 3, name: 'Ladder',   color: '#ff7800' },
+      { id: 4, name: 'Teleport', color: '#c800ff' },
+      { id: 5, name: 'Platform', color: '#ffffff' }
+    ];
+
+    const NODE_FLAGS = {
+      CROUCH:    1 << 0,
+      WATER:     1 << 1,
+      LADDER:    1 << 2,
+      TELEPORT:  1 << 3,
+      NEAR_BTN:  1 << 4,
+      PROTECTED: 1 << 5
+    };
+
+    const EDGE_FLAGS = {
+      NONE:    0,
+      ONEWAY:  1 << 0,
+      DYNAMIC: 1 << 1,
+      SPECIAL: 1 << 2,
+      DEAD:    1 << 3
+    };
+
+    function hlToThree(x, y, z) {
+      return new THREE.Vector3(x, z, -y);
+    }
+    function threeToHl(v) {
+      return [v.x, -v.z, v.y];
+    }
+
+    const state = {
+      graph: null,
+      graphFilename: 'edited_graph.aigraph',
+      edgeVisible: Object.fromEntries(EDGE_TYPES.map(t => [t.id, true])),
+      showSpecial: true,
+      showDead: false,
+      minHits: 1,
+      flySpeed: 550,
+      colorMode: 'type',
+      bspMode: 'textured',
+      bspOpacity: 0.45,
+      editMode: 'inspect',
+      selectedNodeId: null,
+      linkSourceId: null,
+      bspFaceCount: 0,
+      bspEntityCount: 0,
+      showEntities: true
+    };
+
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f17);
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 1, 80000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    dirLight.position.set(1000, 2500, 1000);
+    scene.add(dirLight);
+
+    const gridHelper = new THREE.GridHelper(6000, 60, 0x243044, 0x151e2c);
+    scene.add(gridHelper);
+
+    const graphGroup = new THREE.Group();
+    const bspGroup = new THREE.Group();
+    const entitiesGroup = new THREE.Group();
+    scene.add(graphGroup, bspGroup, entitiesGroup);
+
+    let nodesPoints = null;
+    let selectedMarker = null;
+    let linkMarker = null;
+    let graphCenter = new THREE.Vector3(0, 150, 0);
+
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        group.remove(obj);
+        obj.traverse?.((child) => {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(m => { m.map?.dispose(); m.dispose(); });
+            } else {
+              child.material.map?.dispose();
+              child.material.dispose();
+            }
+          }
+        });
+      }
+    }
+
+    function updateStats() {
+      const nCount = state.graph ? state.graph.nodes.length : 0;
+      const eCount = state.graph ? state.graph.edges.length : 0;
+      document.getElementById('stats').innerHTML = `
+        <span>Nodes: <b>${nCount}</b></span>
+        <span>Edges: <b>${eCount}</b></span>
+        <span>BSP Faces: <b>${state.bspFaceCount}</b></span>
+        <span>BSP Entities: <b>${state.bspEntityCount}</b></span>
+      `;
+    }
+
+    function parseGraphBuffer(buffer) {
+      if (buffer.byteLength < HEADER_SIZE) throw new Error('File is too small for AIGR header.');
+      const view = new DataView(buffer);
+      let off = 0;
+
+      const magic = view.getUint32(off, true); off += 4;
+      const version = view.getUint16(off, true); off += 2;
+      const flags = view.getUint16(off, true); off += 2;
+      const nodeCount = view.getUint32(off, true); off += 4;
+      const edgeCount = view.getUint32(off, true); off += 4;
+      const splinePtCount = view.getUint32(off, true); off += 4;
+      const createdTime = view.getUint32(off, true); off += 4;
+      const updatedTime = view.getUint32(off, true); off += 4;
+
+      if (magic !== GRAPH_MAGIC) throw new Error(`Invalid magic: 0x${magic.toString(16).toUpperCase()}`);
+      if (version !== GRAPH_VERSION) throw new Error(`Unsupported graph version: ${version}`);
+
+      const expected = HEADER_SIZE + nodeCount * NODE_SIZE + edgeCount * EDGE_SIZE + splinePtCount * SPLINE_PT_SIZE;
+      if (buffer.byteLength < expected) throw new Error(`File truncated: ${buffer.byteLength} < ${expected}`);
+
+      const nodes = [];
+      for (let i = 0; i < nodeCount; i++) {
+        nodes.push({
+          id: view.getUint32(off, true),
+          pos: [view.getFloat32(off + 4, true), view.getFloat32(off + 8, true), view.getFloat32(off + 12, true)],
+          flags: view.getUint16(off + 16, true),
+          hits: view.getUint16(off + 18, true),
+          lastSeen: view.getUint32(off + 20, true)
+        });
+        off += NODE_SIZE;
+      }
+
+      const edges = [];
+      for (let i = 0; i < edgeCount; i++) {
+        edges.push({
+          fromId: view.getUint32(off, true),
+          toId: view.getUint32(off + 4, true),
+          type: view.getUint8(off + 8),
+          flags: view.getUint8(off + 9),
+          hits: view.getUint16(off + 10, true),
+          length: view.getFloat32(off + 12, true),
+          lastUsed: view.getUint32(off + 16, true),
+          splineOffset: view.getUint32(off + 20, true),
+          splineCount: view.getUint16(off + 24, true),
+          reserved: view.getUint16(off + 26, true)
+        });
+        off += EDGE_SIZE;
+      }
+
+      const splines = [];
+      for (let i = 0; i < splinePtCount; i++) {
+        splines.push({
+          pos: [view.getFloat32(off, true), view.getFloat32(off + 4, true), view.getFloat32(off + 8, true)],
+          ducking: view.getUint8(off + 12)
+        });
+        off += SPLINE_PT_SIZE;
+      }
+
+      return { header: { magic, version, flags, createdTime, updatedTime }, nodes, edges, splines };
+    }
+
+    function exportGraphBuffer(graph) {
+      const aliveEdges = graph.edges.filter(e => !(e.flags & EDGE_FLAGS.DEAD));
+      const newSplines = [];
+      const remappedEdges = aliveEdges.map(e => {
+        const copy = { ...e };
+        if (e.splineCount > 0 && e.splineOffset + e.splineCount <= graph.splines.length) {
+          copy.splineOffset = newSplines.length;
+          for (let s = 0; s < e.splineCount; s++) newSplines.push(graph.splines[e.splineOffset + s]);
+        } else {
+          copy.splineOffset = 0;
+          copy.splineCount = 0;
+        }
+        return copy;
+      });
+
+      const totalBytes = HEADER_SIZE + graph.nodes.length * NODE_SIZE + remappedEdges.length * EDGE_SIZE + newSplines.length * SPLINE_PT_SIZE;
+      const buf = new ArrayBuffer(totalBytes);
+      const dv = new DataView(buf);
+      let off = 0;
+
+      const now = Math.floor(Date.now() / 1000);
+      dv.setUint32(off, GRAPH_MAGIC, true); off += 4;
+      dv.setUint16(off, GRAPH_VERSION, true); off += 2;
+      dv.setUint16(off, graph.header?.flags || 0, true); off += 2;
+      dv.setUint32(off, graph.nodes.length, true); off += 4;
+      dv.setUint32(off, remappedEdges.length, true); off += 4;
+      dv.setUint32(off, newSplines.length, true); off += 4;
+      dv.setUint32(off, graph.header?.createdTime || now, true); off += 4;
+      dv.setUint32(off, now, true); off += 4;
+
+      for (let i = 0; i < graph.nodes.length; i++) {
+        const n = graph.nodes[i];
+        dv.setUint32(off, i, true);
+        dv.setFloat32(off + 4, n.pos[0], true);
+        dv.setFloat32(off + 8, n.pos[1], true);
+        dv.setFloat32(off + 12, n.pos[2], true);
+        dv.setUint16(off + 16, n.flags, true);
+        dv.setUint16(off + 18, n.hits, true);
+        dv.setUint32(off + 20, n.lastSeen || now, true);
+        off += NODE_SIZE;
+      }
+
+      for (const e of remappedEdges) {
+        dv.setUint32(off, e.fromId, true);
+        dv.setUint32(off + 4, e.toId, true);
+        dv.setUint8(off + 8, e.type);
+        dv.setUint8(off + 9, e.flags);
+        dv.setUint16(off + 10, e.hits, true);
+        dv.setFloat32(off + 12, e.length, true);
+        dv.setUint32(off + 16, e.lastUsed || now, true);
+        dv.setUint32(off + 20, e.splineOffset, true);
+        dv.setUint16(off + 24, e.splineCount, true);
+        dv.setUint16(off + 26, e.reserved || 0, true);
+        off += EDGE_SIZE;
+      }
+
+      for (const sp of newSplines) {
+        dv.setFloat32(off, sp.pos[0], true);
+        dv.setFloat32(off + 4, sp.pos[1], true);
+        dv.setFloat32(off + 8, sp.pos[2], true);
+        dv.setUint8(off + 12, sp.ducking ? 1 : 0);
+        dv.setUint8(off + 13, 0);
+        dv.setUint8(off + 14, 0);
+        dv.setUint8(off + 15, 0);
+        off += SPLINE_PT_SIZE;
+      }
+
+      return buf;
+    }
+
+    function heatColor(t) {
+      const c = Math.max(0, Math.min(1, t));
+      const col = new THREE.Color();
+      col.setHSL((1 - c) * 0.66, 0.95, 0.52);
+      return '#' + col.getHexString();
+    }
+
+    function rebuildGraphScene() {
+      disposeGroup(graphGroup);
+      nodesPoints = null;
+      selectedMarker = null;
+      linkMarker = null;
+
+      if (!state.graph || state.graph.nodes.length === 0) return;
+      const { nodes, edges, splines } = state.graph;
+
+      const nodePos = new Float32Array(nodes.length * 3);
+      const nodeCol = new Float32Array(nodes.length * 3);
+      const box = new THREE.Box3();
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const v = hlToThree(n.pos[0], n.pos[1], n.pos[2]);
+        nodePos[i * 3] = v.x;
+        nodePos[i * 3 + 1] = v.y;
+        nodePos[i * 3 + 2] = v.z;
+        box.expandByPoint(v);
+
+        const col = new THREE.Color(0x94a3b8);
+        if (n.flags & NODE_FLAGS.TELEPORT) col.setHex(0xd8b4fe);
+        else if (n.flags & NODE_FLAGS.LADDER) col.setHex(0xfdba74);
+        else if (n.flags & NODE_FLAGS.CROUCH) col.setHex(0x67e8f9);
+        nodeCol[i * 3] = col.r;
+        nodeCol[i * 3 + 1] = col.g;
+        nodeCol[i * 3 + 2] = col.b;
+      }
+
+      const nGeo = new THREE.BufferGeometry();
+      nGeo.setAttribute('position', new THREE.BufferAttribute(nodePos, 3));
+      nGeo.setAttribute('color', new THREE.BufferAttribute(nodeCol, 3));
+      nodesPoints = new THREE.Points(nGeo, new THREE.PointsMaterial({ size: 11, vertexColors: true, sizeAttenuation: true }));
+      graphGroup.add(nodesPoints);
+
+      let maxHits = 1;
+      let maxLen = 1;
+      for (const e of edges) {
+        if (e.hits > maxHits) maxHits = e.hits;
+        if (e.length > maxLen) maxLen = e.length;
+      }
+
+      const buckets = new Map();
+      const addSeg = (hex, a, b) => {
+        if (!buckets.has(hex)) buckets.set(hex, []);
+        const arr = buckets.get(hex);
+        arr.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      };
+
+      for (const e of edges) {
+        const isDead = (e.flags & EDGE_FLAGS.DEAD) !== 0;
+        if (isDead && !state.showDead) continue;
+        if (!isDead && e.hits < state.minHits) continue;
+        if (e.fromId >= nodes.length || e.toId >= nodes.length) continue;
+
+        const isSpecial = (e.flags & EDGE_FLAGS.SPECIAL) !== 0;
+        if (!isDead && isSpecial && !state.showSpecial) continue;
+        if (!isDead && !isSpecial && !state.edgeVisible[e.type]) continue;
+
+        let hex = EDGE_TYPES[e.type]?.color || '#28ff28';
+        if (isDead) {
+          hex = '#ef4444';
+        } else if (state.colorMode === 'hits') {
+          hex = heatColor(Math.log1p(e.hits) / Math.log1p(maxHits));
+        } else if (state.colorMode === 'length') {
+          hex = heatColor(e.length / maxLen);
+        } else if (isSpecial) {
+          hex = '#ff50b4';
+        }
+
+        const pStart = hlToThree(...nodes[e.fromId].pos);
+        const pEnd = hlToThree(...nodes[e.toId].pos);
+
+        if (e.type === 2 && e.splineCount >= 2 && e.splineOffset + e.splineCount <= splines.length) {
+          let prev = pStart;
+          for (let s = 0; s < e.splineCount; s++) {
+            const cur = hlToThree(...splines[e.splineOffset + s].pos);
+            addSeg(hex, prev, cur);
+            prev = cur;
+          }
+          addSeg(hex, prev, pEnd);
+        } else {
+          addSeg(hex, pStart, pEnd);
+        }
+      }
+
+      for (const [hex, coords] of buckets.entries()) {
+        if (!coords.length) continue;
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3));
+        graphGroup.add(new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({ color: hex })));
+      }
+
+      selectedMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(13, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff3b3b, wireframe: true })
+      );
+      selectedMarker.visible = false;
+      graphGroup.add(selectedMarker);
+
+      linkMarker = new THREE.Mesh(
+        new THREE.OctahedronGeometry(14, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+      );
+      linkMarker.visible = false;
+      graphGroup.add(linkMarker);
+
+      if (!box.isEmpty()) {
+        graphCenter = box.getCenter(new THREE.Vector3());
+        gridHelper.position.y = box.min.y;
+      }
+      if (state.selectedNodeId !== null && nodes[state.selectedNodeId]) {
+        selectNode(state.selectedNodeId);
+      }
+      if (state.linkSourceId !== null && nodes[state.linkSourceId]) {
+        linkMarker.position.copy(hlToThree(...nodes[state.linkSourceId].pos));
+        linkMarker.visible = true;
+      }
+    }
+
+    const BSP_LUMP_ENTITIES = 0;
+    const BSP_LUMP_TEXTURES = 2;
+    const BSP_LUMP_VERTICES = 3;
+    const BSP_LUMP_TEXINFO = 6;
+    const BSP_LUMP_FACES = 7;
+    const BSP_LUMP_EDGES = 12;
+    const BSP_LUMP_SURFEDGES = 13;
+    const BSP_LUMP_MODELS = 14;
+
+    function readAscii(dv, off, len) {
+      let s = '';
+      for (let i = 0; i < len; i++) {
+        if (off + i < 0 || off + i >= dv.byteLength) break;
+        const ch = dv.getUint8(off + i);
+        if (ch === 0) break;
+        s += String.fromCharCode(ch);
+      }
+      return s;
+    }
+
+    function buildBspTexture(dv, mipOffset) {
+      if (mipOffset < 0 || mipOffset + 40 > dv.byteLength) return null;
+      const name = readAscii(dv, mipOffset, 16);
+      const width = dv.getUint32(mipOffset + 16, true);
+      const height = dv.getUint32(mipOffset + 20, true);
+      const offset0 = dv.getInt32(mipOffset + 24, true);
+      if (width <= 0 || height <= 0 || width > 2048 || height > 2048 || offset0 <= 0) {
+        return { name, width: 64, height: 64, tex: null, isMasked: false };
+      }
+
+      const area = width * height;
+      const pixelStart = mipOffset + offset0;
+      const palStart = pixelStart + Math.floor((area * 85) / 64) + 2;
+      if (pixelStart + area > dv.byteLength || palStart + 768 > dv.byteLength) {
+        return { name, width, height, tex: null, isMasked: false };
+      }
+
+      const isMasked = name.startsWith('{');
+      const alphaR = dv.getUint8(palStart + 255 * 3);
+      const alphaG = dv.getUint8(palStart + 255 * 3 + 1);
+      const alphaB = dv.getUint8(palStart + 255 * 3 + 2);
+
+      const rgba = new Uint8ClampedArray(area * 4);
+      for (let i = 0; i < area; i++) {
+        const pIdx = dv.getUint8(pixelStart + i) * 3;
+        const r = dv.getUint8(palStart + pIdx);
+        const g = dv.getUint8(palStart + pIdx + 1);
+        const b = dv.getUint8(palStart + pIdx + 2);
+        rgba[i * 4] = r;
+        rgba[i * 4 + 1] = g;
+        rgba[i * 4 + 2] = b;
+        rgba[i * 4 + 3] = (isMasked && r === alphaR && g === alphaG && b === alphaB) ? 0 : 255;
+      }
+
+      const tex = new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.flipY = true;
+      tex.needsUpdate = true;
+      return { name, width, height, tex, isMasked };
+    }
+
+    function parseBspEntities(buffer, lump) {
+      if (!lump || lump.length <= 0) return [];
+      const bytes = new Uint8Array(buffer, lump.offset, lump.length);
+      let text = '';
+      try {
+        text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      } catch {
+        for (let i = 0; i < bytes.length; i++) {
+          const ch = bytes[i];
+          if (ch === 0) break;
+          text += String.fromCharCode(ch);
+        }
+      }
+
+      const entities = [];
+      let i = 0;
+      const n = text.length;
+
+      const skipWs = () => {
+        while (i < n && /\s|\0/.test(text[i])) i++;
+      };
+
+      const readQuoted = () => {
+        if (text[i] !== '"') return null;
+        i++;
+        let out = '';
+        while (i < n) {
+          const ch = text[i++];
+          if (ch === '\\' && i < n) {
+            out += text[i++];
+          } else if (ch === '"') {
+            return out;
+          } else {
+            out += ch;
+          }
+        }
+        return out;
+      };
+
+      while (i < n) {
+        skipWs();
+        if (i >= n) break;
+        if (text[i] !== '{') {
+          i++;
+          continue;
+        }
+        i++;
+        const kv = {};
+        while (i < n) {
+          skipWs();
+          if (i >= n) break;
+          if (text[i] === '}') {
+            i++;
+            break;
+          }
+          if (text[i] === '"') {
+            const key = readQuoted();
+            skipWs();
+            const val = (i < n && text[i] === '"') ? readQuoted() : '';
+            if (key) kv[key] = val;
+          } else {
+            i++;
+          }
+        }
+
+        let origin = null;
+        if (typeof kv.origin === 'string') {
+          const parts = kv.origin.trim().split(/\s+/).map(Number);
+          if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+            origin = [parts[0], parts[1], parts[2]];
+          }
+        }
+
+        entities.push({
+          classname: kv.classname || 'unknown',
+          targetname: kv.targetname || '',
+          model: kv.model || '',
+          origin,
+          kv
+        });
+      }
+
+      return entities;
+    }
+
+    function entityMarkerColor(classname) {
+      const c = (classname || '').toLowerCase();
+      if (c.startsWith('info_player_')) return 0x22c55e;
+      if (c.includes('teleport') || c.includes('trigger')) return 0xc084fc;
+      if (c.startsWith('func_door') || c.startsWith('func_plat') || c.startsWith('func_button')) return 0xfbbf24;
+      if (c.startsWith('light') || c.startsWith('env_')) return 0x38bdf8;
+      return 0xf97316;
+    }
+
+    function buildBrushModelGroup(entMeta, bspCtx) {
+      const { dv, fLump, maxFacesInLump, getPolyVerts, texinfos, builtTextures, isFinite3, isFinite2 } = bspCtx;
+      const startF = Math.max(0, entMeta.firstFace);
+      const endF = Math.min(maxFacesInLump, entMeta.firstFace + entMeta.numFaces);
+      if (endF <= startF) return null;
+
+      const buckets = new Map();
+      let builtCount = 0;
+
+      for (let f = startF; f < endF; f++) {
+        const o = fLump.offset + f * 20;
+        const firstEdge = dv.getInt32(o + 4, true);
+        const numEdges = dv.getUint16(o + 8, true);
+        const tiIdx = dv.getUint16(o + 10, true);
+        if (numEdges < 3) continue;
+
+        const poly = getPolyVerts(firstEdge, numEdges);
+        if (!poly) continue;
+
+        const ti = tiIdx < texinfos.length ? texinfos[tiIdx] : null;
+        const texIdx = ti ? ti.miptex : -1;
+        const texInfoObj = (texIdx >= 0 && texIdx < builtTextures.length) ? builtTextures[texIdx] : null;
+        const tw = texInfoObj?.width > 0 ? texInfoObj.width : 64;
+        const th = texInfoObj?.height > 0 ? texInfoObj.height : 64;
+
+        if (!buckets.has(texIdx)) buckets.set(texIdx, { pos: [], uv: [] });
+        const bucket = buckets.get(texIdx);
+
+        const uvOf = (p) => {
+          if (!ti) return [0, 0];
+          const u = (p[0] * ti.s[0] + p[1] * ti.s[1] + p[2] * ti.s[2] + ti.sDist) / tw;
+          const v = 1 - (p[0] * ti.t[0] + p[1] * ti.t[1] + p[2] * ti.t[2] + ti.tDist) / th;
+          return [Number.isFinite(u) ? u : 0, Number.isFinite(v) ? v : 0];
+        };
+
+        const p0 = poly[0];
+        const uv0 = uvOf(p0);
+        const t0 = hlToThree(p0[0], p0[1], p0[2]);
+        if (!isFinite3(t0.x, t0.y, t0.z)) continue;
+
+        let added = false;
+        for (let k = 1; k < poly.length - 1; k++) {
+          const p1 = poly[k];
+          const p2 = poly[k + 1];
+          const uv1 = uvOf(p1);
+          const uv2 = uvOf(p2);
+          const t1 = hlToThree(p1[0], p1[1], p1[2]);
+          const t2 = hlToThree(p2[0], p2[1], p2[2]);
+
+          if (
+            isFinite3(t1.x, t1.y, t1.z) &&
+            isFinite3(t2.x, t2.y, t2.z) &&
+            isFinite2(uv0[0], uv0[1]) &&
+            isFinite2(uv1[0], uv1[1]) &&
+            isFinite2(uv2[0], uv2[1])
+          ) {
+            bucket.pos.push(t0.x, t0.y, t0.z, t1.x, t1.y, t1.z, t2.x, t2.y, t2.z);
+            bucket.uv.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+            added = true;
+          }
+        }
+        if (added) builtCount++;
+      }
+
+      if (builtCount === 0) return null;
+
+      const subGroup = new THREE.Group();
+      for (const [texIdx, data] of buckets.entries()) {
+        if (!data.pos.length || data.pos.length % 9 !== 0) continue;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(data.pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
+        geo.computeBoundingSphere();
+        if (!geo.boundingSphere || !Number.isFinite(geo.boundingSphere.radius)) {
+          geo.dispose();
+          continue;
+        }
+        geo.computeVertexNormals();
+
+        const texMeta = (texIdx >= 0 && texIdx < builtTextures.length) ? builtTextures[texIdx] : null;
+        const mat = new THREE.MeshLambertMaterial({
+          map: texMeta?.tex || null,
+          color: texMeta?.tex ? 0xffffff : 0x94a3b8,
+          side: THREE.DoubleSide,
+          transparent: Boolean(texMeta?.isMasked) || state.bspOpacity < 0.99,
+          opacity: texMeta?.isMasked ? 1 : Math.max(0.35, state.bspOpacity),
+          alphaTest: texMeta?.isMasked ? 0.5 : 0,
+          depthWrite: true
+        });
+        subGroup.add(new THREE.Mesh(geo, mat));
+      }
+
+      return subGroup.children.length > 0 ? subGroup : null;
+    }
+
+    function addBoundsBoxForEntity(entMeta, colorHex, entityPayload, targetGroup) {
+      if (!entMeta || !Array.isArray(entMeta.mins) || !Array.isArray(entMeta.maxs)) return;
+      const [x0, y0, z0] = entMeta.mins;
+      const [x1, y1, z1] = entMeta.maxs;
+      if (![x0, y0, z0, x1, y1, z1].every(Number.isFinite)) return;
+
+      const cHl = [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5];
+      const pMin = hlToThree(x0, y0, z0);
+      const pMax = hlToThree(x1, y1, z1);
+      const sx = Math.max(2, Math.abs(pMax.x - pMin.x));
+      const sy = Math.max(2, Math.abs(pMax.y - pMin.y));
+      const sz = Math.max(2, Math.abs(pMax.z - pMin.z));
+
+      const boxGeo = new THREE.BoxGeometry(sx, sy, sz);
+      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+      boxGeo.dispose();
+
+      const line = new THREE.LineSegments(
+        edgesGeo,
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 })
+      );
+      const centerThree = hlToThree(cHl[0], cHl[1], cHl[2]);
+      line.position.copy(centerThree);
+      line.userData.entity = { ...entityPayload, resolvedOrigin: cHl, boundsMin: [x0, y0, z0], boundsMax: [x1, y1, z1] };
+      targetGroup.add(line);
+    }
+
+    function rebuildEntitiesScene(entities, modelsMeta = [], bspCtx = null) {
+      disposeGroup(entitiesGroup);
+      state.bspEntityCount = entities.length;
+
+      const markerGeo = new THREE.OctahedronGeometry(10, 0);
+      let markerPlaced = 0;
+
+      for (let idx = 0; idx < entities.length; idx++) {
+        const ent = entities[idx];
+        const colorHex = entityMarkerColor(ent.classname);
+        let posHl = ent.origin;
+        let mMeta = null;
+
+        if (ent.model && ent.model.startsWith('*')) {
+          const mIdx = parseInt(ent.model.slice(1), 10);
+          if (mIdx > 0 && mIdx < modelsMeta.length) {
+            mMeta = modelsMeta[mIdx];
+          }
+        }
+
+        if (mMeta && bspCtx) {
+          const payload = { ...ent, index: idx, modelIndex: parseInt(ent.model.slice(1), 10), modelMeta: mMeta };
+          const brushGroup = buildBrushModelGroup(mMeta, bspCtx);
+          if (brushGroup) {
+            brushGroup.traverse((child) => {
+              if (child.isMesh) {
+                child.userData.entity = {
+                  ...payload,
+                  resolvedOrigin: posHl || [
+                    (mMeta.mins[0] + mMeta.maxs[0]) * 0.5,
+                    (mMeta.mins[1] + mMeta.maxs[1]) * 0.5,
+                    (mMeta.mins[2] + mMeta.maxs[2]) * 0.5
+                  ]
+                };
+              }
+            });
+            entitiesGroup.add(brushGroup);
+          }
+          addBoundsBoxForEntity(mMeta, colorHex, payload, entitiesGroup);
+        }
+
+        if (!posHl && mMeta && Number.isFinite(mMeta.mins[0]) && Number.isFinite(mMeta.maxs[0])) {
+          posHl = [
+            (mMeta.mins[0] + mMeta.maxs[0]) * 0.5,
+            (mMeta.mins[1] + mMeta.maxs[1]) * 0.5,
+            (mMeta.mins[2] + mMeta.maxs[2]) * 0.5
+          ];
+        }
+
+        if (!posHl) continue;
+        const pThree = hlToThree(posHl[0], posHl[1], posHl[2]);
+        if (!Number.isFinite(pThree.x) || !Number.isFinite(pThree.y) || !Number.isFinite(pThree.z)) continue;
+
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const mesh = new THREE.Mesh(markerGeo, mat);
+        mesh.position.copy(pThree);
+        mesh.userData.entity = { ...ent, resolvedOrigin: posHl, index: idx };
+        entitiesGroup.add(mesh);
+        markerPlaced++;
+      }
+
+      if (markerPlaced === 0) markerGeo.dispose();
+    }
+
+    function parseAndRenderBsp(buffer) {
+      disposeGroup(bspGroup);
+      disposeGroup(entitiesGroup);
+      state.bspFaceCount = 0;
+      state.bspEntityCount = 0;
+
+      const dv = new DataView(buffer);
+      const version = dv.getInt32(0, true);
+      if (version !== 30) throw new Error(`Expected GoldSrc BSP v30, got: ${version}`);
+
+      const lumps = [];
+      for (let i = 0; i < 15; i++) {
+        const offset = dv.getInt32(4 + i * 8, true);
+        const length = dv.getInt32(4 + i * 8 + 4, true);
+        if (offset < 0 || length < 0 || offset + length > dv.byteLength) {
+          lumps.push({ offset: 0, length: 0 });
+        } else {
+          lumps.push({ offset, length });
+        }
+      }
+
+      const vLump = lumps[BSP_LUMP_VERTICES];
+      const vCount = Math.floor(vLump.length / 12);
+      const vertices = new Float32Array(vCount * 3);
+      for (let i = 0; i < vCount; i++) {
+        const o = vLump.offset + i * 12;
+        vertices[i * 3] = dv.getFloat32(o, true);
+        vertices[i * 3 + 1] = dv.getFloat32(o + 4, true);
+        vertices[i * 3 + 2] = dv.getFloat32(o + 8, true);
+      }
+
+      const eLump = lumps[BSP_LUMP_EDGES];
+      const eCount = Math.floor(eLump.length / 4);
+      const edges = new Uint32Array(eCount * 2);
+      for (let i = 0; i < eCount; i++) {
+        const o = eLump.offset + i * 4;
+        edges[i * 2] = dv.getUint16(o, true);
+        edges[i * 2 + 1] = dv.getUint16(o + 2, true);
+      }
+
+      const seLump = lumps[BSP_LUMP_SURFEDGES];
+      const seCount = Math.floor(seLump.length / 4);
+      const surfedges = new Int32Array(seCount);
+      for (let i = 0; i < seCount; i++) {
+        surfedges[i] = dv.getInt32(seLump.offset + i * 4, true);
+      }
+
+      const tLump = lumps[BSP_LUMP_TEXTURES];
+      const builtTextures = [];
+      if (tLump.length >= 4) {
+        const miptexCount = dv.getInt32(tLump.offset, true);
+        const safeCount = Math.max(0, Math.min(miptexCount, Math.floor((tLump.length - 4) / 4)));
+        for (let i = 0; i < safeCount; i++) {
+          const relOff = dv.getInt32(tLump.offset + 4 + i * 4, true);
+          builtTextures.push(
+            relOff < 0
+              ? { name: '', width: 64, height: 64, tex: null, isMasked: false }
+              : (buildBspTexture(dv, tLump.offset + relOff) || { name: '', width: 64, height: 64, tex: null, isMasked: false })
+          );
+        }
+      }
+
+      const tiLump = lumps[BSP_LUMP_TEXINFO];
+      const tiCount = Math.floor(tiLump.length / 40);
+      const texinfos = [];
+      for (let i = 0; i < tiCount; i++) {
+        const o = tiLump.offset + i * 40;
+        texinfos.push({
+          s: [dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)],
+          sDist: dv.getFloat32(o + 12, true),
+          t: [dv.getFloat32(o + 16, true), dv.getFloat32(o + 20, true), dv.getFloat32(o + 24, true)],
+          tDist: dv.getFloat32(o + 28, true),
+          miptex: dv.getInt32(o + 32, true),
+          flags: dv.getInt32(o + 36, true)
+        });
+      }
+
+      const fLump = lumps[BSP_LUMP_FACES];
+      const maxFacesInLump = Math.floor(fLump.length / 20);
+      const mLump = lumps[BSP_LUMP_MODELS];
+      const modelsMeta = [];
+      if (mLump.length >= 64) {
+        const mCount = Math.floor(mLump.length / 64);
+        for (let m = 0; m < mCount; m++) {
+          const mo = mLump.offset + m * 64;
+          modelsMeta.push({
+            mins: [dv.getFloat32(mo, true), dv.getFloat32(mo + 4, true), dv.getFloat32(mo + 8, true)],
+            maxs: [dv.getFloat32(mo + 12, true), dv.getFloat32(mo + 16, true), dv.getFloat32(mo + 20, true)],
+            firstFace: dv.getInt32(mo + 56, true),
+            numFaces: dv.getInt32(mo + 60, true)
+          });
+        }
+      }
+
+      let startFace = 0;
+      let endFace = maxFacesInLump;
+      if (modelsMeta.length > 0) {
+        const m0 = modelsMeta[0];
+        if (m0.firstFace >= 0 && m0.numFaces > 0 && m0.firstFace + m0.numFaces <= maxFacesInLump) {
+          startFace = m0.firstFace;
+          endFace = m0.firstFace + m0.numFaces;
+        }
+      }
+
+      const isFinite3 = (x, y, z) => Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z);
+      const isFinite2 = (u, v) => Number.isFinite(u) && Number.isFinite(v);
+
+      const getPolyVerts = (firstEdge, numEdges) => {
+        if (firstEdge < 0 || firstEdge >= seCount || numEdges < 3) return null;
+        const maxE = Math.min(numEdges, seCount - firstEdge);
+        const pts = [];
+        for (let e = 0; e < maxE; e++) {
+          const se = surfedges[firstEdge + e];
+          const absSe = Math.abs(se);
+          let edgeIdx = -1;
+          if (absSe < eCount) {
+            edgeIdx = absSe;
+          } else if (se >= 0 && (se & 0xFFFF) < eCount) {
+            edgeIdx = se & 0xFFFF;
+          }
+          if (edgeIdx < 0 || edgeIdx >= eCount) continue;
+
+          const vIdx = se >= 0 ? edges[edgeIdx * 2] : edges[edgeIdx * 2 + 1];
+          if (vIdx >= vCount) continue;
+
+          const px = vertices[vIdx * 3];
+          const py = vertices[vIdx * 3 + 1];
+          const pz = vertices[vIdx * 3 + 2];
+          if (isFinite3(px, py, pz)) pts.push([px, py, pz]);
+        }
+        return pts.length >= 3 ? pts : null;
+      };
+
+      const faceBuckets = new Map();
+      const collectRange = (a, b) => {
+        for (let f = a; f < b; f++) {
+          const o = fLump.offset + f * 20;
+          const firstEdge = dv.getInt32(o + 4, true);
+          const numEdges = dv.getUint16(o + 8, true);
+          const tiIdx = dv.getUint16(o + 10, true);
+          if (numEdges < 3) continue;
+
+          const poly = getPolyVerts(firstEdge, numEdges);
+          if (!poly) continue;
+
+          const ti = tiIdx < texinfos.length ? texinfos[tiIdx] : null;
+          const texIdx = ti ? ti.miptex : -1;
+          const texInfoObj = (texIdx >= 0 && texIdx < builtTextures.length) ? builtTextures[texIdx] : null;
+          const tw = texInfoObj?.width > 0 ? texInfoObj.width : 64;
+          const th = texInfoObj?.height > 0 ? texInfoObj.height : 64;
+
+          if (!faceBuckets.has(texIdx)) faceBuckets.set(texIdx, { pos: [], uv: [] });
+          const bucket = faceBuckets.get(texIdx);
+
+          const uvOf = (p) => {
+            if (!ti) return [0, 0];
+            const u = (p[0] * ti.s[0] + p[1] * ti.s[1] + p[2] * ti.s[2] + ti.sDist) / tw;
+            const v = 1 - (p[0] * ti.t[0] + p[1] * ti.t[1] + p[2] * ti.t[2] + ti.tDist) / th;
+            return [Number.isFinite(u) ? u : 0, Number.isFinite(v) ? v : 0];
+          };
+
+          const p0 = poly[0];
+          const uv0 = uvOf(p0);
+          const t0 = hlToThree(p0[0], p0[1], p0[2]);
+          if (!isFinite3(t0.x, t0.y, t0.z)) continue;
+
+          let added = false;
+          for (let k = 1; k < poly.length - 1; k++) {
+            const p1 = poly[k];
+            const p2 = poly[k + 1];
+            const uv1 = uvOf(p1);
+            const uv2 = uvOf(p2);
+            const t1 = hlToThree(p1[0], p1[1], p1[2]);
+            const t2 = hlToThree(p2[0], p2[1], p2[2]);
+
+            if (
+              isFinite3(t1.x, t1.y, t1.z) &&
+              isFinite3(t2.x, t2.y, t2.z) &&
+              isFinite2(uv0[0], uv0[1]) &&
+              isFinite2(uv1[0], uv1[1]) &&
+              isFinite2(uv2[0], uv2[1])
+            ) {
+              bucket.pos.push(t0.x, t0.y, t0.z, t1.x, t1.y, t1.z, t2.x, t2.y, t2.z);
+              bucket.uv.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+              added = true;
+            }
+          }
+          if (added) state.bspFaceCount++;
+        }
+      };
+
+      collectRange(startFace, endFace);
+      if (state.bspFaceCount === 0 && (startFace !== 0 || endFace !== maxFacesInLump)) {
+        collectRange(0, maxFacesInLump);
+      }
+
+      for (const [texIdx, data] of faceBuckets.entries()) {
+        if (!data.pos.length || data.pos.length % 9 !== 0) continue;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(data.pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
+        geo.computeBoundingSphere();
+        if (!geo.boundingSphere || !Number.isFinite(geo.boundingSphere.radius)) {
+          geo.dispose();
+          continue;
+        }
+        geo.computeVertexNormals();
+
+        const texMeta = (texIdx >= 0 && texIdx < builtTextures.length) ? builtTextures[texIdx] : null;
+        const isWire = state.bspMode === 'wire';
+        const isSolid = state.bspMode === 'solid';
+
+        const mat = isWire
+          ? new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+          : new THREE.MeshLambertMaterial({
+              map: texMeta?.tex || null,
+              color: texMeta?.tex ? 0xffffff : 0x64748b,
+              side: THREE.DoubleSide,
+              transparent: !isSolid || Boolean(texMeta?.isMasked),
+              opacity: isSolid ? 1 : state.bspOpacity,
+              alphaTest: texMeta?.isMasked ? 0.5 : 0,
+              depthWrite: isSolid || state.bspOpacity > 0.65
+            });
+
+        bspGroup.add(new THREE.Mesh(geo, mat));
+      }
+
+      const parsedEntities = parseBspEntities(buffer, lumps[BSP_LUMP_ENTITIES]);
+      rebuildEntitiesScene(parsedEntities, modelsMeta, {
+        dv,
+        fLump,
+        maxFacesInLump,
+        getPolyVerts,
+        texinfos,
+        builtTextures,
+        isFinite3,
+        isFinite2
+      });
+
+      if (bspGroup.children.length > 0) resetCamera();
+      updateStats();
+    }
+
+    const statusEl = document.getElementById('status');
+    const inspectorEl = document.getElementById('inspector');
+    const edgeFiltersEl = document.getElementById('edge-filters');
+
+    for (const t of EDGE_TYPES) {
+      const lbl = document.createElement('label');
+      lbl.className = 'filter-item';
+      lbl.innerHTML = `
+        <span class="filter-left">
+          <span class="swatch" style="background:${t.color};"></span>
+          <input type="checkbox" data-etype="${t.id}" checked />
+          <span>${t.name} (${t.id})</span>
+        </span>
+      `;
+      lbl.querySelector('input').addEventListener('change', (e) => {
+        state.edgeVisible[t.id] = e.target.checked;
+        rebuildGraphScene();
+      });
+      edgeFiltersEl.appendChild(lbl);
+    }
+
+    function setEditMode(mode) {
+      state.editMode = mode;
+      state.linkSourceId = null;
+      if (linkMarker) linkMarker.visible = false;
+      document.getElementById('mode-inspect').classList.toggle('active', mode === 'inspect');
+      document.getElementById('mode-add-node').classList.toggle('active', mode === 'addNode');
+      document.getElementById('mode-link').classList.toggle('active', mode === 'link');
+      statusEl.style.color = '#7dd3fc';
+      statusEl.textContent =
+        mode === 'addNode' ? 'Mode + Node: click on BSP geometry or scene.' :
+        mode === 'link' ? 'Mode Link: select 1st node, then 2nd node.' :
+        'Mode Inspect / Select.';
+    }
+
+    document.getElementById('mode-inspect').addEventListener('click', () => setEditMode('inspect'));
+    document.getElementById('mode-add-node').addEventListener('click', () => setEditMode('addNode'));
+    document.getElementById('mode-link').addEventListener('click', () => setEditMode('link'));
+
+    function decodeNodeFlags(flags) {
+      const list = Object.entries(NODE_FLAGS).filter(([, bit]) => flags & bit).map(([k]) => k);
+      return list.length ? list.join(', ') : 'NONE';
+    }
+
+    function selectNode(id) {
+      if (!state.graph || id < 0 || id >= state.graph.nodes.length) return;
+      state.selectedNodeId = id;
+      const n = state.graph.nodes[id];
+      if (selectedMarker) {
+        selectedMarker.position.copy(hlToThree(...n.pos));
+        selectedMarker.visible = true;
+      }
+      const outEdges = state.graph.edges.filter(e => !(e.flags & EDGE_FLAGS.DEAD) && e.fromId === id).length;
+      const inEdges = state.graph.edges.filter(e => !(e.flags & EDGE_FLAGS.DEAD) && e.toId === id).length;
+      inspectorEl.textContent = [
+        `Node ID:   ${n.id}`,
+        `HL Pos:    (${n.pos[0].toFixed(1)}, ${n.pos[1].toFixed(1)}, ${n.pos[2].toFixed(1)})`,
+        `Hits:      ${n.hits}`,
+        `Flags:     ${decodeNodeFlags(n.flags)}`,
+        `Edges:     out=${outEdges}, in=${inEdges}`
+      ].join('\n');
+    }
+
+    function addNodeAtHl(posHl) {
+      if (!state.graph) {
+        state.graph = {
+          header: { magic: GRAPH_MAGIC, version: GRAPH_VERSION, flags: 0, createdTime: 0, updatedTime: 0 },
+          nodes: [],
+          edges: [],
+          splines: []
+        };
+      }
+      const id = state.graph.nodes.length;
+      state.graph.nodes.push({
+        id,
+        pos: posHl,
+        flags: 0,
+        hits: 1,
+        lastSeen: Math.floor(Date.now() / 1000)
+      });
+      rebuildGraphScene();
+      selectNode(id);
+      updateStats();
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = `Added node #${id} (${posHl.map(v => v.toFixed(0)).join(', ')})`;
+    }
+
+    function linkNodes(aId, bId) {
+      if (!state.graph || aId === bId) return;
+      const nA = state.graph.nodes[aId];
+      const nB = state.graph.nodes[bId];
+      if (!nA || !nB) return;
+
+      const dist = Math.hypot(nB.pos[0] - nA.pos[0], nB.pos[1] - nA.pos[1], nB.pos[2] - nA.pos[2]);
+      const eType = Number(document.getElementById('new-edge-type').value);
+      const isSpecial = document.getElementById('new-edge-special').checked;
+      const twoWay = document.getElementById('new-edge-twoway').checked;
+      const flags = isSpecial ? EDGE_FLAGS.SPECIAL : EDGE_FLAGS.NONE;
+      const now = Math.floor(Date.now() / 1000);
+
+      state.graph.edges.push({
+        fromId: aId, toId: bId, type: eType, flags, hits: 1, length: dist,
+        lastUsed: now, splineOffset: 0, splineCount: 0, reserved: 0
+      });
+      if (twoWay) {
+        state.graph.edges.push({
+          fromId: bId, toId: aId, type: eType, flags, hits: 1, length: dist,
+          lastUsed: now, splineOffset: 0, splineCount: 0, reserved: 0
+        });
+      }
+      rebuildGraphScene();
+      updateStats();
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = twoWay ? `Linked #${aId} <-> #${bId}` : `Linked #${aId} -> #${bId}`;
+    }
+
+    document.getElementById('toggle-dead-btn').addEventListener('click', () => {
+      if (!state.graph || state.selectedNodeId === null) return;
+      const id = state.selectedNodeId;
+      let toggled = 0;
+      for (const e of state.graph.edges) {
+        if (e.fromId === id || e.toId === id) {
+          e.flags ^= EDGE_FLAGS.DEAD;
+          toggled++;
+        }
+      }
+      rebuildGraphScene();
+      statusEl.style.color = '#facc15';
+      statusEl.textContent = `Toggled EDGE_DEAD on ${toggled} edge(s) of node #${id}`;
+    });
+
+    document.getElementById('export-aigr-btn').addEventListener('click', () => {
+      if (!state.graph) return;
+      const buf = exportGraphBuffer(state.graph);
+      const blob = new Blob([buf], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = state.graphFilename || 'edited_graph.aigraph';
+      a.click();
+      URL.revokeObjectURL(url);
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = `Exported: ${a.download} (${buf.byteLength} bytes)`;
+    });
+
+    async function loadAnyFile(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const lower = file.name.toLowerCase();
+
+        if (lower.endsWith('.bsp')) {
+          parseAndRenderBsp(buf);
+          statusEl.style.color = '#4ade80';
+          statusEl.textContent = `BSP loaded: ${file.name} (${state.bspFaceCount} faces, ${state.bspEntityCount} entities)`;
+          return;
+        }
+
+        state.graph = parseGraphBuffer(buf);
+        state.graphFilename = file.name;
+        state.selectedNodeId = null;
+        state.linkSourceId = null;
+        rebuildGraphScene();
+        resetCamera();
+        updateStats();
+        statusEl.style.color = '#4ade80';
+        statusEl.textContent = `Graph loaded: ${file.name}`;
+      } catch (err) {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = err.message || 'Failed to read file.';
+      }
+    }
+
+    document.getElementById('graph-file').addEventListener('change', (e) => loadAnyFile(e.target.files[0]));
+    document.getElementById('bsp-file').addEventListener('change', (e) => loadAnyFile(e.target.files[0]));
+
+    window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drop-active'); });
+    window.addEventListener('dragleave', () => document.body.classList.remove('drop-active'));
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      document.body.classList.remove('drop-active');
+      if (e.dataTransfer?.files?.length) {
+        for (const f of e.dataTransfer.files) loadAnyFile(f);
+      }
+    });
+
+    document.getElementById('layer-graph').addEventListener('change', (e) => { graphGroup.visible = e.target.checked; });
+    document.getElementById('layer-bsp').addEventListener('change', (e) => { bspGroup.visible = e.target.checked; });
+    document.getElementById('layer-entities').addEventListener('change', (e) => { state.showEntities = e.target.checked; entitiesGroup.visible = e.target.checked; });
+    document.getElementById('bsp-mode').addEventListener('change', (e) => {
+      state.bspMode = e.target.value;
+      for (const child of bspGroup.children) {
+        if (!child.material) continue;
+        if (state.bspMode === 'wire') {
+          child.material.wireframe = true;
+          child.material.transparent = false;
+          child.material.opacity = 1;
+        } else {
+          child.material.wireframe = false;
+          const solid = state.bspMode === 'solid';
+          child.material.transparent = !solid;
+          child.material.opacity = solid ? 1 : state.bspOpacity;
+          child.material.depthWrite = solid || state.bspOpacity > 0.65;
+        }
+        child.material.needsUpdate = true;
+      }
+    });
+    document.getElementById('bsp-opacity').addEventListener('input', (e) => {
+      state.bspOpacity = Number(e.target.value);
+      document.getElementById('bsp-opacity-val').textContent = state.bspOpacity.toFixed(2);
+      if (state.bspMode === 'textured') {
+        for (const child of bspGroup.children) {
+          if (child.material && !child.material.wireframe) {
+            child.material.transparent = true;
+            child.material.opacity = state.bspOpacity;
+            child.material.depthWrite = state.bspOpacity > 0.65;
+          }
+        }
+      }
+    });
+    document.getElementById('color-mode').addEventListener('change', (e) => {
+      state.colorMode = e.target.value;
+      rebuildGraphScene();
+    });
+    document.getElementById('filter-special').addEventListener('change', (e) => {
+      state.showSpecial = e.target.checked;
+      rebuildGraphScene();
+    });
+    document.getElementById('filter-dead').addEventListener('change', (e) => {
+      state.showDead = e.target.checked;
+      rebuildGraphScene();
+    });
+    document.getElementById('min-hits').addEventListener('input', (e) => {
+      state.minHits = Number(e.target.value);
+      document.getElementById('min-hits-val').textContent = String(state.minHits);
+      rebuildGraphScene();
+    });
+    document.getElementById('fly-speed').addEventListener('input', (e) => {
+      state.flySpeed = Number(e.target.value);
+      document.getElementById('fly-speed-val').textContent = String(state.flySpeed);
+    });
+
+    function resetCamera() {
+      if (bspGroup.children.length > 0 && bspGroup.visible) {
+        const bounds = new THREE.Box3().setFromObject(bspGroup);
+        if (!bounds.isEmpty()) {
+          const center = bounds.getCenter(new THREE.Vector3());
+          const size = bounds.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z, 1);
+          const fov = THREE.MathUtils.degToRad(camera.fov);
+          const distance = (maxDim * 0.5) / Math.tan(fov * 0.5) * 1.45;
+          camera.position.copy(center).add(new THREE.Vector3(0.82, 0.62, 1.0).normalize().multiplyScalar(distance));
+          camera.near = Math.max(0.1, distance / 10000);
+          camera.far = Math.max(80000, distance * 8, maxDim * 8);
+          camera.updateProjectionMatrix();
+          camera.lookAt(center);
+          syncAngles();
+          return;
+        }
+      }
+
+      camera.position.copy(graphCenter).add(new THREE.Vector3(0, 450, 750));
+      camera.lookAt(graphCenter);
+      syncAngles();
+    }
+    document.getElementById('reset-cam-btn').addEventListener('click', resetCamera);
+
+    const keys = new Set();
+    let yaw = 0, pitch = 0, isDragging = false;
+    let pointerDown = { x: 0, y: 0 }, prevPointer = { x: 0, y: 0 };
+    camera.rotation.order = 'YXZ';
+
+    function syncAngles() {
+      const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      yaw = e.y;
+      pitch = e.x;
+    }
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        isDragging = true;
+        pointerDown = { x: e.clientX, y: e.clientY };
+        prevPointer = { x: e.clientX, y: e.clientY };
+        syncAngles();
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+      yaw -= dx * 0.0025;
+      pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - dy * 0.0025));
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button !== 0 || !isDragging) return;
+      isDragging = false;
+      const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
+      if (moved >= 5) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      ray.params.Points.threshold = 15;
+
+      if (nodesPoints && graphGroup.visible) {
+        const nHits = ray.intersectObject(nodesPoints);
+        if (nHits.length > 0 && typeof nHits[0].index === 'number') {
+          const hitId = nHits[0].index;
+          if (state.editMode === 'link') {
+            if (state.linkSourceId === null) {
+              state.linkSourceId = hitId;
+              if (linkMarker) {
+                linkMarker.position.copy(hlToThree(...state.graph.nodes[hitId].pos));
+                linkMarker.visible = true;
+              }
+              statusEl.style.color = '#facc15';
+              statusEl.textContent = `Selected node #${hitId} — click second node to link.`;
+            } else {
+              const src = state.linkSourceId;
+              state.linkSourceId = null;
+              if (linkMarker) linkMarker.visible = false;
+              linkNodes(src, hitId);
+            }
+            return;
+          }
+          selectNode(hitId);
+          return;
+        }
+      }
+
+      if (state.editMode === 'inspect' && entitiesGroup.visible && entitiesGroup.children.length > 0) {
+        const eHits = ray.intersectObjects(entitiesGroup.children, true);
+        const hitObj = eHits.find(h => h.object?.userData?.entity)?.object;
+        if (hitObj) {
+          const ent = hitObj.userData.entity;
+          const extraKeys = Object.entries(ent.kv || {})
+            .filter(([k]) => !['classname', 'origin', 'targetname', 'model'].includes(k))
+            .map(([k, v]) => `  ${k}: ${v}`);
+          const posStr = ent.resolvedOrigin
+            ? `(${ent.resolvedOrigin.map(v => Number(v).toFixed(1)).join(', ')})`
+            : 'N/A';
+          const boundsStr = ent.modelMeta?.mins
+            ? `Mins/Maxs:  (${ent.modelMeta.mins.map(v => Number(v).toFixed(1)).join(', ')}) .. (${ent.modelMeta.maxs.map(v => Number(v).toFixed(1)).join(', ')})`
+            : null;
+          const facesStr = ent.modelMeta
+            ? `Faces:      first=${ent.modelMeta.firstFace}, count=${ent.modelMeta.numFaces}`
+            : null;
+          inspectorEl.textContent = [
+            `Entity #${ent.index}: ${ent.classname}`,
+            ent.targetname ? `Targetname: ${ent.targetname}` : null,
+            ent.model ? `Model:      ${ent.model}` : null,
+            `Origin:     ${posStr}`,
+            boundsStr,
+            facesStr,
+            extraKeys.length ? 'Props:' : null,
+            ...extraKeys
+          ].filter(Boolean).join('\n');
+          return;
+        }
+      }
+
+      if (state.editMode === 'addNode') {
+        if (bspGroup.visible && bspGroup.children.length > 0) {
+          const bHits = ray.intersectObjects(bspGroup.children, false);
+          if (bHits.length > 0 && Number.isFinite(bHits[0].point.x)) {
+            const p = bHits[0].point.clone();
+            if (bHits[0].face?.normal) p.addScaledVector(bHits[0].face.normal, 12);
+            addNodeAtHl(threeToHl(p));
+            return;
+          }
+        }
+        const targetPt = ray.ray.origin.clone().addScaledVector(ray.ray.direction, 250);
+        addNodeAtHl(threeToHl(targetPt));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+      keys.add(e.code);
+      if (e.code === 'KeyR') resetCamera();
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const turn = 1.8 * dt;
+      let turned = false;
+      if (keys.has('ArrowLeft'))  { yaw += turn; turned = true; }
+      if (keys.has('ArrowRight')) { yaw -= turn; turned = true; }
+      if (keys.has('ArrowUp'))    { pitch = Math.min(Math.PI / 2 - 0.01, pitch + turn); turned = true; }
+      if (keys.has('ArrowDown'))  { pitch = Math.max(-Math.PI / 2 + 0.01, pitch - turn); turned = true; }
+      if (turned) camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+
+      const mult = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 2.5 : 1;
+      const dist = state.flySpeed * mult * dt;
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const rgt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+
+      if (keys.has('KeyW')) camera.position.addScaledVector(fwd, dist);
+      if (keys.has('KeyS')) camera.position.addScaledVector(fwd, -dist);
+      if (keys.has('KeyD')) camera.position.addScaledVector(rgt, dist);
+      if (keys.has('KeyA')) camera.position.addScaledVector(rgt, -dist);
+      if (keys.has('Space') || keys.has('KeyQ')) camera.position.y += dist;
+      if (keys.has('KeyC') || keys.has('KeyE')) camera.position.y -= dist;
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    resetCamera();
+    animate();
+  </script>
+</body>
+</html>
